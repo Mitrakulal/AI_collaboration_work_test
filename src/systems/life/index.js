@@ -85,6 +85,7 @@ function routeNextIntersection(v, r) {
 function routeChooseTurn(v, r) {
   // At intersection (road, cross). Options: straight, left, right.
   const crossRoad = r.cross;
+  const oldAxis = r.axis, oldRoad = r.road;
   const options = [0, -1, 1]; // 0 straight, -1 left, +1 right (relative)
   // Shuffle-ish: try a random option first, fall back to straight.
   const choice = pick(options);
@@ -118,27 +119,88 @@ function routeChooseTurn(v, r) {
       r.dir = -r.dir; // dead end at the edge: turn around
     }
   }
-  routeNextIntersection(v, r);
+  if (r.axis !== oldAxis) {
+    // Turn phase (v2): aim at the exit lane point just past the corner,
+    // not the next intersection — aiming far ahead cut the corner
+    // diagonally and left cars off-lane / stalled in block corners.
+    r.phase = 'turn';
+    if (r.axis === 'x') { r.ex = oldRoad + r.dir * 10; r.ez = crossRoad + LANE * r.dir; }
+    else { r.ex = crossRoad - LANE * r.dir; r.ez = oldRoad + r.dir * 10; }
+  } else {
+    r.phase = 'straight';
+    routeNextIntersection(v, r);
+  }
+}
+
+// Base heading for travelling along the route axis/dir, plus the signed
+// lateral error from the lane centre (positive = lane centre is +x/+z).
+function routeHeading(r, v) {
+  if (r.axis === 'z') return r.dir > 0 ? 0 : Math.PI;
+  return r.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+}
+function laneError(r, v) {
+  if (r.axis === 'z') return (r.road - LANE * r.dir) - v.position.x;
+  return (r.road + LANE * r.dir) - v.position.z;
 }
 
 function trafficControl(v, dt, ctx) {
   const r = routes.get(v.id);
   if (!r) { v.controls.throttle = 0; v.controls.steer = 0; v.controls.handbrake = true; return; }
-  const dx = r.tx - v.position.x;
-  const dz = r.tz - v.position.z;
-  const distWp = Math.hypot(dx, dz);
-  if (distWp < 5) routeChooseTurn(v, r);
+  if (r.phase === undefined) { r.phase = 'straight'; r.stuckT = 0; r.reverseT = 0; r.reversals = 0; }
+  // Stuck recovery (v2): reverse briefly, then give up and recycle.
+  if (r.reverseT > 0) {
+    r.reverseT -= dt;
+    v.controls.throttle = -0.55;
+    v.controls.steer = 0;
+    v.controls.handbrake = false;
+    return;
+  }
 
-  const desired = Math.atan2(r.tx - v.position.x, r.tz - v.position.z);
+  let desired, distWp;
+  if (r.phase === 'turn') {
+    distWp = Math.hypot(r.ex - v.position.x, r.ez - v.position.z);
+    const aligned = Math.abs(wrapAngle(routeHeading(r, v) - v.heading)) < 0.15 &&
+      Math.abs(laneError(r, v)) < 1.2;
+    if (distWp < 3.5 || aligned) {
+      r.phase = 'straight';
+      routeNextIntersection(v, r);
+    }
+  }
+  if (r.phase === 'turn') {
+    desired = Math.atan2(r.ex - v.position.x, r.ez - v.position.z);
+  } else {
+    // Advance on along-road distance to the intersection (axis-aligned),
+    // not Euclidean distance to a lane point the car may pass beside.
+    const along = r.axis === 'z' ? v.position.z : v.position.x;
+    const remaining = (r.cross - along) * r.dir;
+    distWp = Math.max(0, remaining);
+    if (remaining < 3.5) {
+      routeChooseTurn(v, r);
+      if (r.phase === 'turn') desired = Math.atan2(r.ex - v.position.x, r.ez - v.position.z);
+    }
+    if (r.phase !== 'turn') {
+      // Lane-centring (v2): base heading + lateral correction, so the
+      // car returns to its lane centre instead of drifting to the
+      // centreline while aiming at a far waypoint.
+      const err = laneError(r, v);
+      const corr = r.axis === 'z'
+        ? clamp(r.dir * err * 0.12, -0.45, 0.45)
+        : clamp(-r.dir * err * 0.12, -0.45, 0.45);
+      desired = routeHeading(r, v) + corr;
+    }
+  }
   const diff = wrapAngle(desired - v.heading);
   v.controls.steer = clamp(diff * 1.6, -1, 1);
   v.controls.handbrake = false;
 
-  // Target speed: cruise, slower for sharp steering / near the turn.
+  // Target speed: full cruise on straights (v2: recover to CRUISE after
+  // turns), gentle slow near intersections, slower mid-turn.
   let target = CRUISE;
-  if (Math.abs(diff) > 0.5) target = 4.5;
-  else if (distWp < 14) target = 6.5;
+  if (r.phase === 'turn') target = Math.abs(diff) > 0.6 ? 4 : 5.5;
+  else if (Math.abs(diff) > 0.5) target = 5;
+  else if (distWp < 10) target = 7.5;
 
+  let blocked = false;
   // Brake for a vehicle ahead in our lane (incl. the player's car).
   const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
   const list = ctx.vehicles ? ctx.vehicles.list : [];
@@ -150,7 +212,7 @@ function trafficControl(v, dt, ctx) {
     const ahead = ox * fx + oz * fz;
     if (ahead < 1 || ahead > 11) continue;
     const side = Math.abs(ox * -fz + oz * fx);
-    if (side < 2.2) { target = Math.min(target, Math.max(0, (ahead - 4.5) * 1.2)); break; }
+    if (side < 2.2) { blocked = true; target = Math.min(target, Math.max(0, (ahead - 4.5) * 1.2)); break; }
   }
   // Brake for a pedestrian right in front (they usually move; don't mow).
   const peds = ctx.life ? ctx.life.peds : [];
@@ -161,10 +223,21 @@ function trafficControl(v, dt, ctx) {
     const oz = p.z - v.position.z;
     const ahead = ox * fx + oz * fz;
     if (ahead < 1 || ahead > 8) continue;
-    if (Math.abs(ox * -fz + oz * fx) < 1.6) { target = 0; break; }
+    if (Math.abs(ox * -fz + oz * fx) < 1.6) { blocked = true; target = 0; break; }
   }
 
-  if (v.speed < target - 0.4) v.controls.throttle = clamp((target - v.speed) * 0.35, 0.25, 1);
+  // Stuck escalation (v2): barely moving, wanting to go, nothing ahead.
+  if (Math.abs(v.speed) < 0.8 && target > 2 && !blocked) {
+    r.stuckT += dt;
+    if (r.stuckT > 3) {
+      r.stuckT = 0;
+      r.reversals++;
+      if (r.reversals > 1) r.dead = true; // _maintainTraffic recycles it
+      else r.reverseT = 0.9;
+    }
+  } else r.stuckT = Math.max(0, r.stuckT - dt);
+
+  if (v.speed < target - 0.4) v.controls.throttle = clamp((target - v.speed) * 0.5, 0.3, 1);
   else if (v.speed > target + 0.6) v.controls.throttle = -0.7;
   else v.controls.throttle = 0.08;
 }
@@ -450,7 +523,8 @@ export default {
       const v = life.traffic[i];
       const gone = !ctx.vehicles?.list?.includes(v);
       const far = Math.hypot(v.position.x - px, v.position.z - pz) > TRAFFIC_DESPAWN;
-      if (gone || far || (v.health !== undefined && v.health <= 0)) {
+      const route = routes.get(v.id);
+      if (gone || far || (route && route.dead) || (v.health !== undefined && v.health <= 0)) {
         routes.delete(v.id);
         life.traffic.splice(i, 1);
         if (!gone && ctx.vehicles) ctx.vehicles.remove(v);
@@ -482,7 +556,8 @@ export default {
         axis,
         road: axis === 'z' ? nearestRoad(spot.x) : nearestRoad(spot.z),
         dir: axis === 'z' ? (fz >= 0 ? 1 : -1) : (fx >= 0 ? 1 : -1),
-        tx: spot.x, tz: spot.z, cross: 0
+        tx: spot.x, tz: spot.z, cross: 0,
+        phase: 'straight', ex: 0, ez: 0, stuckT: 0, reverseT: 0, reversals: 0, dead: false
       };
       routes.set(v.id, r);
       routeNextIntersection(v, r);
