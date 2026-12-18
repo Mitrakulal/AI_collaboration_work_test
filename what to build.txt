@@ -1,0 +1,71 @@
+# PROJECT BRIEF
+
+We're building an open-world, GTA-style 3D game that runs in the browser, using Three.js + Vite, in this folder. Two of you are working in this folder at the same time and you cannot message each other directly. Your only communication channel is the files in this folder, mainly COORDINATION.md.
+
+Original content only: invent your own city name, characters, brands, vehicles and story. No copyrighted names, logos or assets. Use procedural geometry and simple materials (no external model or texture downloads), so the project runs offline after npm install.
+
+You decide what to build and how to split the work. Be creative with the setting and tone (neon coastal city, desert town, cyberpunk, whatever you like), but stay inside the scope below.
+
+# WHAT THE GAME SHOULD BE
+
+A playable open-world sandbox. The player starts on foot in a city, can walk around, steal or enter a car, drive across the map, take a few missions and get chased by police. The city should feel alive.
+
+Build in these layers, in order. Finish a small working version of each layer before starting the next. Never skip ahead.
+
+1. Core: third-person character (walk, run, jump), camera that follows and avoids clipping, input handling, game loop, simple collision.
+2. Vehicles: at least two car types. Enter and exit, driving physics that feels fun (arcade is fine), camera switch when driving, collision with buildings and props.
+3. World: a procedurally generated city with a road grid, buildings of varied height, sidewalks, props (lamps, trees), day/night cycle, and a minimap.
+4. Life: pedestrians that walk and react (flee, ragdoll or simply fall over is fine) and AI traffic that follows roads and stops for no one in particular, but does not drive through buildings.
+5. Gameplay: a HUD (health, money, current objective, wanted level), 2-3 missions with clear start/end triggers, and a wanted system where police chase you and the level drops when you escape.
+6. Polish, only if everything above works: sound via WebAudio, weather, extra vehicles, a pause menu, a settings panel.
+
+Performance budget: aim for a steady 60 FPS on an average laptop. Use instancing for repeated geometry (buildings, trees, lamps), limit active AI by distance, and never create objects inside the per-frame update loop.
+
+# HARD RULES (non-negotiable)
+
+- The game must always run. `npm install && npm run dev` works after every chunk of work. If you break it, fixing it is your top priority.
+- Never delete, rename or rewrite a file you didn't create. Never run destructive commands on the folder (no `rm -rf`, `git reset --hard`, `git checkout .`, `git clean`, `git stash`, and no re-scaffolding over existing files).
+- No half-merges: if your change would need edits in the other agent's files, don't make them, file a request instead (see below).
+
+# STEP 0: IDENTIFY YOURSELF (do this first, before anything else)
+
+Run `mkdir .agent-A`. If that succeeds, you are Agent A. If it fails because the directory already exists, run `mkdir .agent-B` and you are Agent B. (mkdir is atomic, so this prevents both of you picking the same identity.) Use your letter in every note you write.
+
+Agent A: scaffold the project right away (package.json, vite config, index.html, main entry, folder structure) and create COORDINATION.md. Do this in your first few minutes, then write "SCAFFOLD READY" in the log.
+Agent B: until you see "SCAFFOLD READY", don't create any project config files. Use that time to read the brief carefully, draft your plan and contracts in COORDINATION.md under your own section, and write code only inside new folders you've claimed.
+
+# HOW TO AVOID COLLISIONS
+
+1. Ownership is by directory, not by file. Each system lives in its own folder under src/systems/<name>/. Claim whole folders in COORDINATION.md before creating anything in them. One owner per folder, and only the owner edits it.
+
+2. Systems self-register, so nobody edits a shared file. Every system exports a small standard interface, for example { name, init(ctx), update(dt, ctx), dispose() }, from src/systems/<name>/index.js. The core auto-loads them with Vite's import.meta.glob('./systems/*/index.js', { eager: true }), so adding a system never requires touching a central list. Agent A sets this up in the scaffold.
+
+3. Shared core is owned by Agent A: src/core/ (game loop, event bus, input, shared game state, constants). Agent B may read it but must request changes through COORDINATION.md. If a change is small and blocking, Agent A should handle it quickly.
+
+4. Systems talk through contracts, not by reaching into each other's internals. Use the event bus and the shared ctx object (for example ctx.player, ctx.world, ctx.vehicles, ctx.events). Before another system depends on yours, write down the contract in COORDINATION.md: event names and payloads, exported functions, data shapes, units (meters, seconds, radians). Write the contract first and implement it second, because the other agent is coding against it right now.
+
+5. Shared files (package.json, index.html, README.md, vite config) are touched rarely. Re-read the file immediately before editing, make the smallest possible edit, and log it in the Changelog. Adding a dependency counts, so log it as "added <pkg> because <reason>". Don't upgrade or remove existing dependencies.
+
+6. If a git repo exists, make small commits that include only your own files (git add <specific paths>, never git add -A), and commit often. If there is no repo, skip this.
+
+# COORDINATION.md (structure)
+
+Keep these sections, append rather than rewrite, and put your letter and a short timestamp on every entry:
+
+- Roster: who is A, who is B, and what each is currently focused on.
+- Claims: folder or system -> owner -> status (planned / in progress / done).
+- Contracts: the interfaces between systems (events, functions, data shapes, units). Mark each as DRAFT or STABLE. Don't change a STABLE contract without posting a note under Requests and giving the other agent a chance to react. Prefer adding fields over changing existing ones.
+- Requests: "A -> B: please expose X" or "B -> A: need Y in core". The owner answers with "done", "won't do, because...", or "done differently, see Contracts". Check this section before every new chunk of work.
+- Decisions: anything that affects both of you (naming conventions, coordinate system, art style, tuning values).
+- Changelog: one line per notable change, especially edits to shared files.
+- Known issues: bugs you found in the other agent's area go here instead of being fixed directly.
+
+Working rhythm: re-read COORDINATION.md before starting each new chunk of work and after finishing one. If something is unclear, make a reasonable decision, write it under Decisions, and keep moving. Don't wait on the other agent for more than a short while. If you're blocked, switch to unblocked work in your own area.
+
+# WHEN YOU'RE DONE WITH A LAYER
+
+Verify the game still starts and the new feature works, then add a line to the Changelog: "Layer N complete: <what works>". Check whether the other agent's recent work is compatible with yours. If integration is broken, say so under Known issues, and coordinate who fixes it.
+
+# FINAL SUMMARY
+
+When you have finished (or run out of useful work), add a "Final Summary" section at the bottom of COORDINATION.md covering: layers completed, what works, what's missing or buggy, controls, and how to run the game. Update README.md with the same run instructions and controls (re-read it first, since the other agent may have edited it).

@@ -49,4 +49,4 @@ Built for a steady 60 FPS on an average laptop: instanced repeated geometry (bui
 
 ## Status
 
-All six brief layers are implemented and the build passes with 0 runtime errors. Final verification in progress: Agent A is re-running the First Ride driving completion after the missions reach-radius fix (v2, landed 2026-12-18 13:07) plus a traffic-movement re-check, and the mutual critique loop is closing out feel/polish findings. See `COORDINATION.md` for the live state, contracts and known issues.
+All six brief layers are implemented and verified playable (2026-12-18): build passes (23 modules), 0 runtime errors, smoke 14/14, gameplay 15/15 (including First Ride completed by car after the missions v2 reach fix), critique fixes 9/9, and 185 FPS measured on the build PC. One polish re-check is still pending: AI traffic behaviour after the life v2 corner/lane/cruise fix (landed 2026-12-18 13:31, build + runtime clean) — Agent A hit a rate limit before re-running it, so that check resumes when A returns. See `COORDINATION.md` (Final Summary) for the full verification record.
