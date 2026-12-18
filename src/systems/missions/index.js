@@ -5,15 +5,16 @@
 import { PALETTE } from '../../core/constants.js';
 
 const START_RADIUS = 3.2;    // walk into a start marker to begin
-const REACH_RADIUS = 5;      // objective proximity (on foot or driving)
+const REACH_RADIUS = 5;      // fallback only; reach steps use the hotspot's own r (v2: plaza fountain collider stops a car ~7 m from centre, so 5 m could never complete while driving)
 const RESPAWN_DELAY = 2.5;   // WASTED/BUSTED card time, seconds (real time)
 const MARKER_COOLDOWN = 8;   // start marker returns this long after end/fail
 
 // Fallback hotspot coords match world v1 if ctx.world is not ready yet.
 const FALLBACK = {
-  spawn: { x: 8.5, z: 20 }, plaza: { x: -36, z: 36 }, market: { x: 36, z: -36 },
-  docks: { x: 180, z: -36 }, harbor: { x: 180, z: 36 }, tower: { x: 36, z: 36 },
-  garage: { x: -36, z: -36 }, hospital: { x: -108, z: 36 }
+  spawn: { x: 8.5, z: 20, r: 6 }, plaza: { x: -36, z: 36, r: 24 },
+  market: { x: 36, z: -36, r: 24 }, docks: { x: 180, z: -36, r: 24 },
+  harbor: { x: 180, z: 36, r: 24 }, tower: { x: 36, z: 36, r: 24 },
+  garage: { x: -36, z: -36, r: 24 }, hospital: { x: -108, z: 36, r: 24 }
 };
 
 const DEFS = [
@@ -296,7 +297,8 @@ export default {
         if (inVehicle()) advanceStep();
       } else if (step.kind === 'reach') {
         const target = hotspot(step.at);
-        if (dist2(pos, target) <= REACH_RADIUS * REACH_RADIUS) advanceStep();
+        const R = step.radius || (target && target.r) || REACH_RADIUS;
+        if (dist2(pos, target) <= R * R) advanceStep();
       }
     };
 
