@@ -133,6 +133,30 @@ export function createGame({ container } = {}) {
   }
   console.info(`[core] systems loaded: ${ctx.systemList.map(s => s.name).join(', ') || '(none)'}`);
 
+  // ---------- fallback environment: only if no world system is loaded (§6) ----------
+  // Lets the game (and player/vehicles tests) run on a plain grid until world/ is present.
+  if (!ctx.world) {
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(CITY.extent * 2 + 40, CITY.extent * 2 + 40),
+      new THREE.MeshStandardMaterial({ color: 0x162235, roughness: 0.95, metalness: 0.05 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+    const grid = new THREE.GridHelper(CITY.pitch * 8, CITY.pitch, 0x38e8ff, 0x24304a);
+    grid.position.y = 0.02;
+    grid.material.opacity = 0.55;
+    grid.material.transparent = true;
+    scene.add(grid);
+    const hemi = new THREE.HemisphereLight(0x9fd4ff, 0x1a1428, 1.15);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffd2a1, 1.5);
+    sun.position.set(120, 180, -80);
+    scene.add(sun);
+    scene.background = new THREE.Color(0x0b1526);
+    scene.fog = new THREE.FogExp2(0x0b1526, 0.0028);
+    ctx.fallbackWorld = { ground, grid, hemi, sun };
+  }
+
   // ---------- resize ----------
   const _onResize = () => {
     const w = window.innerWidth, h = window.innerHeight;
@@ -149,6 +173,7 @@ export function createGame({ container } = {}) {
   let last = 0;
   let acc = 0;
   let firstFrame = true;
+  let deadFor = 0;
 
   function frame(now) {
     if (!running) return;
@@ -190,6 +215,23 @@ export function createGame({ container } = {}) {
       if (typeof sys.update !== 'function') continue;
       try { sys.update(dt, ctx); }
       catch (err) { ctx.systemError(sys.name, err, 'update'); }
+    }
+
+    // safety net: if the player stays dead for 6 s and nobody revived them (missions missing), do it here
+    if (!paused) {
+      if (state.player.health <= 0) {
+        deadFor += dt;
+        if (deadFor >= 6) {
+          deadFor = 0;
+          try {
+            if (ctx.vehicles && ctx.vehicles.forceExit) ctx.vehicles.forceExit();
+            const sp = (ctx.world && ctx.world.spawnPoint) || { x: 0, z: 0, heading: 0 };
+            if (ctx.player && ctx.player.teleport) ctx.player.teleport(sp.x, sp.z, sp.heading);
+            state.setWanted(0, 'safety');
+            state.revivePlayer();
+          } catch (err) { console.error('[core] safety respawn failed:', err); }
+        }
+      } else deadFor = 0;
     }
 
     input.endFrame();
