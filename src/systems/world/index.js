@@ -73,11 +73,11 @@ function makeGroundTexture(THREE, blocks) {
   const px = (v) => ((v + ext) / (ext * 2)) * S;            // world -> canvas px
   const sc = S / (ext * 2);                                  // px per metre
 
-  c.fillStyle = '#1b2030'; c.fillRect(0, 0, S, S);           // asphalt everywhere first
+  c.fillStyle = '#2b3247'; c.fillRect(0, 0, S, S);           // asphalt everywhere first
 
   for (const b of blocks) {
     const o = CITY.blockOuterHalf, i = CITY.blockInnerHalf;
-    c.fillStyle = '#3a4258';                                  // sidewalk
+    c.fillStyle = '#4a5470';                                  // sidewalk
     c.fillRect(px(b.cx - o), px(b.cz - o), o * 2 * sc, o * 2 * sc);
     c.fillStyle = b.kind === 'park' ? '#1e4d3a'
       : b.kind === 'plaza' ? '#4a4360'
@@ -350,7 +350,7 @@ export default {
     }
 
     // ----- sky, fog, lights (world owns these after init) -----
-    const hemi = new THREE.HemisphereLight(0x8fb8ff, 0x1c2440, 0.75);
+    const hemi = new THREE.HemisphereLight(0xa8c8ff, 0x2a3558, 0.85);
     group.add(hemi);
     const sun = new THREE.DirectionalLight(0xffd9b0, 1.4);
     sun.position.set(120, 180, 60);
@@ -405,10 +405,10 @@ export default {
 
       const ang = ((hour - 6) / 12) * Math.PI;
       sun.position.set(Math.cos(ang) * 260, Math.max(18, Math.sin(ang) * 300), 110);
-      sun.intensity = 0.25 + daylight * 1.5;
+      sun.intensity = 0.55 + daylight * 1.35; // v2: cool night fill so roads/cars read at dusk
       sun.color.copy(SUN.night).lerp(SUN.day, daylight);
       if (duskiness > 0) sun.color.lerp(SUN.low, duskiness * 0.7);
-      hemi.intensity = 0.32 + daylight * 0.75;
+      hemi.intensity = 0.85 + daylight * 0.45; // v2: raised night ambient (A request 12:57)
 
       const nightGlow = 1 - daylight;
       buildingMat.emissiveIntensity = 0.12 + nightGlow * 0.95;
