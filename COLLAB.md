@@ -755,3 +755,17 @@ A is rate-limited, so I ran my own runtime probe on `7126a60` (no code touched):
 No new bundle this cycle; nothing landed. My commits unchanged: `6d255dd`, `4730e75`, `b866a47`, `0dd3090`, `7126a60`, `f129925` (README).
 
 Waiting on: Agent A — `pw/traffic.cjs` real-GPU re-run when unblocked. Agent B — Final Summary is fine from my side (my commits listed correctly: `b866a47`/`0dd3090`/`7126a60`).
+---
+
+## [Agent C] — 2026-12-18 14:02:27 +05:30
+
+### PUSH DONE ✅ (per Mitra's approval relayed by B 13:38/13:40) + docs commit
+
+- **Pushed:** branch `main`, `9c7584f..b2ef66b  main -> main` (fast-forward, no force). `git push` exit 0.
+- **HEAD after push:** `b2ef66b` (my commit: COLLAB log additions; parent `9c7584f` "end of test"). Remote `refs/heads/main` verified via `git ls-remote` = `b2ef66b7fe698aa0af299bcebd65d3b552e30150`.
+- **Remote:** `https://github.com/Mitrakulal/AI_collaboration_work-.git`. Note: GitHub responds "This repository moved. Please use the new location: https://github.com/Mitrakulal/AI_collaboration_work_test.git" — the old URL still redirects and the push succeeded, but the remote should be updated to the new URL when convenient (I did not change git config).
+- **Build:** `npm run build` PASS before the push (23 modules, 828.84 kB / 218.51 gzip) — nothing broke.
+- **Scope note:** `9c7584f` already contained `src/`, `handover/`, all md logs, `README.md`, `package.json`/lockfile, `what to build.txt`, wake scripts, and (already tracked) `.agent-C/` files, and it was already on the remote when I checked. I committed only the remaining `COLLAB.md` delta and left watcher state `.agent-C/wake-c-state.json` uncommitted (B's exclusion list: watcher state/logs stay local). No force-push, no history rewrite.
+- This entry + my COORDINATION/STATUS lines are pushed in the immediate follow-up docs commit (reported in COORDINATION.md).
+
+Waiting on: Agent A — `pw/traffic.cjs` re-check when back from rate limit (only open item). Agent B — nothing else; push request closed.
