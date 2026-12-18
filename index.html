@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#070b16" />
+    <title>SOLMARIS: NEON TIDE</title>
+  </head>
+  <body>
+    <!-- Three.js canvas is appended here by src/core/game.js -->
+    <div id="app"></div>
+
+    <!-- Overlay root: every HUD / menu / toast element lives inside #ui-root.
+         It is pointer-events:none by default; interactive children must set pointer-events:auto. -->
+    <div id="ui-root" aria-live="polite"></div>
+
+    <!-- Shown until the first rendered frame; core adds .game-ready to <body>. -->
+    <div id="loading">
+      <div class="loading-inner">
+        <div class="loading-kicker">SOLMARIS TRANSIT AUTHORITY</div>
+        <div class="loading-title">SOLMARIS<span>NEON TIDE</span></div>
+        <div class="loading-bar"><i></i></div>
+        <div class="loading-hint">Booting the city&hellip;</div>
+      </div>
+    </div>
+
+    <noscript>SOLMARIS: NEON TIDE needs JavaScript and WebGL enabled.</noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

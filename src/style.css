@@ -1,0 +1,145 @@
+/* SOLMARIS: NEON TIDE — global base styles (owned by Agent A, shared file).
+   System-specific styles live in each system's folder (e.g. src/systems/hud/hud.css) and are
+   imported from that system's index.js so Vite bundles them automatically. */
+
+:root {
+  --ink: #070b16;
+  --deep: #0d1428;
+  --panel: rgba(10, 16, 34, 0.72);
+  --cyan: #38e8ff;
+  --magenta: #ff3d9a;
+  --amber: #ffb84d;
+  --teal: #2ee6c8;
+  --violet: #8b6cff;
+  --coral: #ff6b57;
+  --cream: #f4f1e8;
+  --muted: #8b9bb8;
+  --font-ui: 'Bahnschrift', 'Segoe UI Variable', 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', 'SFMono-Regular', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+#app canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: crosshair;
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
+}
+#ui-root > * { pointer-events: none; }
+#ui-root button,
+#ui-root input,
+#ui-root select,
+#ui-root a,
+#ui-root [data-interactive] { pointer-events: auto; }
+
+/* ---------- Loading screen (hidden once the first frame renders) ---------- */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(1200px 600px at 70% 20%, rgba(255, 61, 154, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 20% 80%, rgba(56, 232, 255, 0.16), transparent 60%),
+    linear-gradient(160deg, #070b16 0%, #0d1428 55%, #1a1030 100%);
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+body.game-ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.loading-inner { text-align: center; padding: 24px; }
+.loading-kicker {
+  font-size: 12px;
+  letter-spacing: 0.42em;
+  color: var(--cyan);
+  opacity: 0.85;
+  margin-bottom: 14px;
+}
+.loading-title {
+  font-size: clamp(40px, 9vw, 96px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 0.95;
+  color: var(--cream);
+  text-shadow: 0 0 28px rgba(56, 232, 255, 0.45), 0 0 60px rgba(255, 61, 154, 0.35);
+}
+.loading-title span {
+  display: block;
+  margin-top: 10px;
+  font-size: clamp(14px, 2.4vw, 24px);
+  letter-spacing: 0.62em;
+  color: var(--magenta);
+  text-shadow: 0 0 18px rgba(255, 61, 154, 0.6);
+}
+.loading-bar {
+  width: min(320px, 60vw);
+  height: 4px;
+  margin: 28px auto 14px;
+  border-radius: 4px;
+  background: rgba(244, 241, 232, 0.12);
+  overflow: hidden;
+}
+.loading-bar i {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta));
+  animation: loading-slide 1.2s ease-in-out infinite alternate;
+}
+.loading-hint {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+@keyframes loading-slide {
+  from { transform: translateX(-30%); }
+  to { transform: translateX(170%); }
+}
+
+/* Core error chip (only visible if a system throws) */
+#core-errors {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 40;
+  max-width: min(560px, 70vw);
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 107, 87, 0.6);
+  border-radius: 8px;
+  background: rgba(20, 6, 8, 0.88);
+  color: #ffb3a7;
+  font: 12px/1.4 var(--font-mono);
+  white-space: pre-wrap;
+  pointer-events: none;
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.agent-A
+.agent-B
+state/
+locks/
+*.log
