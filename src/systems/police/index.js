@@ -337,7 +337,16 @@ export default {
         u.hitCooldown -= dt;
         const d = Math.hypot(v.position.x - px, v.position.z - pz);
         if (d < closest) closest = d;
-        if (d < 68) { u.seen = true; seenNow = true; } else u.seen = false;
+        // "Seen" needs both proximity and a clear line of sight at eye height, so ducking
+        // behind a building really does break the chase (not just outrunning the cruisers).
+        const inRange = d < 68;
+        if (!inRange) u.seen = false;
+        else {
+          const eyeY = 1.4;
+          const blocked = d > 6 && ctx.colliders.segmentBlocked(v.position.x, eyeY, v.position.z, px, eyeY, pz, 0.25);
+          u.seen = !blocked;
+        }
+        if (u.seen) seenNow = true;
         if (d > 200) { removeUnit(u, i); continue; }
 
         // ram damage to an on-foot player
@@ -364,7 +373,8 @@ export default {
         let nearUnit = null;
         for (let i = 0; i < units.length; i++) {
           const u = units[i], v = u.vehicle; if (!v || v.removed) continue;
-          if (Math.hypot(v.position.x - px, v.position.z - pz) < 3.4) { nearUnit = u; break; }
+          // The cruiser has to be close AND slow (pulled up), not just sweeping past at speed.
+          if (Math.hypot(v.position.x - px, v.position.z - pz) < 3.4 && Math.abs(v.speed) < 2.5) { nearUnit = u; break; }
         }
         if (nearUnit) {
           nearUnit.bustProgress += dt;

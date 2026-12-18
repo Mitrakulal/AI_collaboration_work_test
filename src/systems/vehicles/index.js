@@ -54,6 +54,7 @@ export default {
         color: opts.color ?? specs.color,
         destroyed: false,
         removed: false,
+        stolenOnce: false,          // stats.carsStolen counts the first steal of each car only
         parts: built,
         spin: 0,
         steerVisual: 0,
@@ -111,7 +112,10 @@ export default {
       v.isPlayer = true; v.occupied = true; v.isParked = false; v.ai = null;
       v.controls.throttle = 0; v.controls.steer = 0; v.controls.handbrake = false;
       ctx.state.player.vehicle = v;
-      ctx.state.stats.carsStolen = (ctx.state.stats.carsStolen || 0) + 1;
+      if (!v.stolenOnce) {
+        v.stolenOnce = true;
+        ctx.state.stats.carsStolen = (ctx.state.stats.carsStolen || 0) + 1;
+      }
       ctx.events.emit('vehicle:entered', { vehicle: v, vehicleId: v.id });
       ctx.events.emit('sound:play', { name: 'ui', opts: { variant: 'enter' } });
       useCooldown = CONFIG.enterExitCooldown;
@@ -154,6 +158,7 @@ export default {
       }
       v.isPlayer = false; v.occupied = false; v.isParked = true; v.ai = null;
       v.controls.throttle = 0; v.controls.steer = 0; v.controls.handbrake = false;
+      v.vx = 0; v.vz = 0; v.speed = 0;                 // parking brake: the car stays put after you step out
       ctx.state.player.vehicle = null;
       ctx.events.emit('vehicle:exited', { vehicle: v, vehicleId: v.id, position: { x: spot.x, z: spot.z }, heading: v.heading });
       useCooldown = CONFIG.enterExitCooldown;
@@ -164,6 +169,7 @@ export default {
       if (!v) return;
       v.isPlayer = false; v.occupied = false; v.isParked = true; v.ai = null;
       v.controls.throttle = 0; v.controls.steer = 0; v.controls.handbrake = false;
+      v.vx = 0; v.vz = 0; v.speed = 0;                 // no ghost rolling after respawn / force exit
       ctx.state.player.vehicle = null;
       const p = ctx.player ? ctx.player.position : v.position;
       ctx.events.emit('vehicle:exited', { vehicle: v, vehicleId: v.id, position: { x: p.x, z: p.z }, heading: v.heading });
@@ -258,20 +264,30 @@ export default {
         px += corrX; pz += corrZ;
         const rc = ctx.colliders.resolveCircle(px, pz, r, 0.3, 1.6);
         if (rc.hit) { px = rc.x; pz = rc.z; }
-        const impact = Math.abs(vF) + Math.abs(vR) * 0.5;
-        // lose energy, tiny bounce, damp rotation so we don't spin through walls
-        vF *= -0.18; vR *= 0.45;
-        newH = h + (newH - h) * 0.3;
+        // Collision normal = push-out direction (points away from the wall).
+        // Only the velocity component INTO the wall counts as impact: a parallel scrape
+        // slides along the wall with a little drag instead of reading as a head-on crash.
+        const cl = Math.hypot(corrX, corrZ);
+        const nx = cl > 1e-5 ? corrX / cl : 0, nz = cl > 1e-5 ? corrZ / cl : 0;
+        const vn = vx * nx + vz * nz;              // negative while driving into the wall
+        const approach = vn < 0 ? -vn : 0;
+        if (approach > 0) {
+          const e = 0.16;                          // low restitution: a thud, not a pinball bounce
+          vx -= nx * vn * (1 + e);
+          vz -= nz * vn * (1 + e);
+        }
+        // scrape drag on what is left (stronger the harder we hit)
+        const keep = 1 - Math.min(0.3, 0.012 + approach * 0.006);
+        vx *= keep; vz *= keep;
+        // only a real hit twists the car; a light graze keeps the steering input
+        if (approach > 3) newH = h + (newH - h) * 0.35;
         const afx = Math.sin(newH), afz = Math.cos(newH);
-        const arx = -Math.cos(newH), arz = Math.sin(newH);
-        vx = afx * vF + arx * vR;
-        vz = afz * vF + arz * vR;
         v.heading = newH;
         v.vx = vx; v.vz = vz;
-        v.speed = vF;
+        v.speed = vx * afx + vz * afz;
         v.position.x = px; v.position.z = pz;
         v.mesh.rotation.y = newH;
-        if (impact > 2.5) reportImpact(v, impact, 'building', ctx);
+        if (approach > 2.5) reportImpact(v, approach, 'building', ctx);
         return;
       }
 
@@ -326,13 +342,24 @@ export default {
             bs.speed = bs.vx * Math.sin(bs.heading) + bs.vz * Math.cos(bs.heading);
             const impact = -vn;
             if (impact > 2) {
-              reportImpact(a, impact, 'vehicle', ctx, bs.id);
-              reportImpact(bs, impact, 'vehicle', ctx, a.id);
-              if (a.isPlayer || bs.isPlayer) {
-                const pv = a.isPlayer ? a : bs;
-                const ov = a.isPlayer ? bs : a;
-                pv.applyDamage(impact * 0.9, 'crash');
-                ov.applyDamage(impact * 0.9, 'crash');
+              // Single path for car-vs-car: both cars take crash damage ONCE (AI-AI too),
+              // the player takes one hit, and exactly one event is emitted per pair
+              // (subject = the player's car when involved) so listeners never double-count.
+              const playerInvolved = a.isPlayer || bs.isPlayer;
+              const pv = a.isPlayer ? a : (bs.isPlayer ? bs : null);
+              const subject = pv || a, otherV = pv === a ? bs : a;
+              if (impact > 4) {
+                a.applyDamage(impact * 0.9, 'crash');
+                bs.applyDamage(impact * 0.9, 'crash');
+              }
+              ctx.events.emit('vehicle:collision', {
+                vehicle: subject, vehicleId: subject.id, impact,
+                position: { x: subject.position.x, z: subject.position.z },
+                other: 'vehicle', otherVehicleId: otherV.id, involvesPlayer: playerInvolved
+              });
+              if (playerInvolved) {
+                ctx.state.stats.crashes = (ctx.state.stats.crashes || 0) + 1;
+                if (impact > 6) ctx.state.damagePlayer(Math.min(30, (impact - 4) * 0.95), 'crash');
               }
             }
           }
@@ -437,7 +464,9 @@ export default {
       const spots = [];
       const roads = CITY.roadCoords;
       const blocks = CITY.blockCoords;
-      const curb = CITY.roadHalf - 1.5;      // 4.5 m from road centreline
+      // Parked cars sit tight against the kerb: centre 5.3 m from the road centreline leaves a
+      // clear gap (2.3 m) to the travel lane at laneOffset 3 for AI traffic (radius 1.1).
+      const curb = CITY.roadHalf - 0.7;      // 5.3 m from road centreline
 
       // 1) a Falcon GT near the spawn point (first mission car / first joyride)
       const sp = (ctx.world && ctx.world.spawnPoint) || { x: 0, z: 0, heading: 0 };
@@ -450,7 +479,7 @@ export default {
       spots.push({ type: 'falcon', x: falconX, z: falconZ, h: falconH, color: 0xff3d9a });
 
       // 2) parked cars spread across blocks: kerb lane of a N-S road beside the block
-      const types = ['cabbie', 'cabbie', 'cabbie', 'falcon', 'tremor', 'tremor'];
+      const types = ['cabbie', 'cabbie', 'falcon', 'cabbie', 'falcon', 'cabbie'];  // radius 1.1 only (keeps lane clear)
       const colors = [0xffbe3b, 0x2ee6c8, 0x38e8ff, 0xff6b57, 0x8b6cff, 0xf4f1e8, 0xff3d9a, 0x9dff5c];
       let n = 0;
       for (let ix = 0; ix < blocks.length; ix++) {

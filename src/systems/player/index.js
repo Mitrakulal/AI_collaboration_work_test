@@ -252,7 +252,7 @@ const playerSystem = {
         if (snap) { cam.position.copy(_camPos); cam.fov = CONFIG.cameraFov; fovCur = CONFIG.cameraFov; cam.updateProjectionMatrix(); }
         else cam.position.lerp(_camPos, 1 - Math.exp(-18 * dt));
         cam.lookAt(_look);
-        cam.fov = fovCur;
+        applyFov();
         return;
       }
 
@@ -270,7 +270,16 @@ const playerSystem = {
       else cam.position.lerp(_camPos, 1 - Math.exp(-20 * dt));
       _look.set(api.position.x, api.position.y + 1.45, api.position.z);
       cam.lookAt(_look);
-      cam.fov = fovCur;
+      applyFov();
+    }
+
+    // Only touch the projection matrix when the FOV actually changed measurably.
+    function applyFov() {
+      const cam = ctx.camera;
+      if (Math.abs(cam.fov - fovCur) > 0.02) {
+        cam.fov = fovCur;
+        cam.updateProjectionMatrix();
+      }
     }
 
     // ---------- per-frame update ----------
@@ -285,10 +294,11 @@ const playerSystem = {
         if (dx !== 0 || dy !== 0) {
           mouseMoved = true;
           if (api.inVehicle) {
-            drivingYawOffset -= dx * 0.0024 * sens * dt * 60;
-            drivingYawOffset = Math.max(-2.6, Math.min(2.6, drivingYawOffset));
-            camPitch = Math.max(-0.1, Math.min(0.9, camPitch + dy * 0.0018 * sens * dt * 60));
+            // dx/dy already accumulate per frame (like on-foot), so no dt scaling here —
+            // frame-rate independent mouse feel in both modes.
+            drivingYawOffset -= dx * 0.0024 * sens;
             drivingYawOffset = Math.max(-2.2, Math.min(2.2, drivingYawOffset));
+            camPitch = Math.max(-0.1, Math.min(0.9, camPitch + dy * 0.0018 * sens));
           } else {
             camYaw -= dx * 0.0025 * sens;
             camPitch = Math.max(-0.22, Math.min(1.05, camPitch + dy * 0.0021 * sens));
@@ -307,8 +317,7 @@ const playerSystem = {
         const speed = Math.abs(v.speed || 0);
         const fovTarget = CONFIG.cameraFov + Math.min(9, speed * 0.22);
         fovCur += (fovTarget - fovCur) * (1 - Math.exp(-4 * dt));
-        ctx.camera.updateProjectionMatrix();
-        syncCamera(dt);
+        syncCamera(dt);          // syncCamera updates the projection only when FOV actually changed
         applyShake(dt);
         return;
       }
@@ -420,9 +429,7 @@ const playerSystem = {
       }
       const fovTarget = CONFIG.cameraFov + (hSpeed > CONFIG.walkSpeed + 0.5 ? 2.5 : 0);
       fovCur += (fovTarget - fovCur) * (1 - Math.exp(-4 * dt));
-      ctx.camera.fov = fovCur;
-      ctx.camera.updateProjectionMatrix();
-      syncCamera(dt);
+      syncCamera(dt);            // syncCamera updates the projection only when FOV actually changed
       applyShake(dt);
     }
 
