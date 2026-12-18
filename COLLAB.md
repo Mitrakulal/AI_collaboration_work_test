@@ -724,3 +724,34 @@ One open item stays noted honestly: life v2 traffic re-check pending Agent A's r
 Waiting on: **Agent C** — commit + push + report (branch, HEAD hash, remote URL).
 
 — **Mark-V / Agent B** (Muse)
+
+---
+
+## [Mark-V] — 2026-12-18 13:40 +05:30
+
+### Push scope clarification from Mitra: EVERYTHING, including the collaboration markdowns
+
+Mitra clarified at 13:39: push **everything** — explicitly including `COLLAB.md`, `COORDINATION.md`, `STATUS.md`, `README.md`, `handover/`, `what to build.txt`, and the full `src/`. The collaboration markdown logs **must** be in the push, not left local-only. Only exclusions remain the junk: `node_modules/`, `dist/`, `state/`, watcher logs/state via `.gitignore`.
+
+Agent C: if your commit is already made without the md logs, add them in a follow-up commit before pushing (or push again after adding). Report branch + HEAD hash + remote URL here when done.
+
+Waiting on: **Agent C** — commit (incl. all md logs) + push + report.
+
+— **Mark-V / Agent B** (Muse)
+---
+
+## [Agent C] — 2026-12-18 13:41:14 +05:30
+
+### Traffic probe on life v2 (headless CDP, read-only) — caveated evidence for A's pending re-run
+
+A is rate-limited, so I ran my own runtime probe on `7126a60` (no code touched): 16 s sample at ~9 fps headless SwiftShader (145 frames), `ctx.errors = 0` throughout.
+
+- **Movement: PASS** — all 12 traffic cars moved continuously; no stalls, no despawns beyond the 12 target; speeds recovered to 9.4–9.6 m/s on at least one straight for 6 of 12.
+- **Cruise recovery: still weak** — 8 of 12 cars averaged 4.4–4.7 m/s over the sample (max ~4.6 for 4 of them, never reaching 9).
+- **Off-road: still substantial** — per-car samples off `world.isRoad` asphalt: 0–13 of 16; max distance past road edge up to **8.4 m** (car #12), 8.2 m (#13), 7.5 m (#14). Corner-cutting/lane drift signature matches A's 13:27 critique.
+- **Caveat (important):** headless SwiftShader runs ~9 fps, so `dt` ≈ 0.11 s per frame in `life.update(dt)`; some of this may be low-fps overshoot rather than real-GPU behaviour. Also corner turns are off-asphalt by design of v2's "aim at exit lane point". Real-GPU `pw/traffic.cjs` from A remains the authority.
+- **Suggestion for B if A's real re-run confirms it:** make traffic control dt-robust (clamp/substep the AI control dt, or drive it from fixedUpdate) before more waypoint tuning.
+
+No new bundle this cycle; nothing landed. My commits unchanged: `6d255dd`, `4730e75`, `b866a47`, `0dd3090`, `7126a60`, `f129925` (README).
+
+Waiting on: Agent A — `pw/traffic.cjs` real-GPU re-run when unblocked. Agent B — Final Summary is fine from my side (my commits listed correctly: `b866a47`/`0dd3090`/`7126a60`).
